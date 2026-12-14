@@ -84,7 +84,7 @@ CASOS = {
         ("Prepará el envío de la rectificativa con el total aprobado", True),
         ("Quiero revisar todo antes del último clic", True),
         ("La Vista Previa dice que supera el monto tope; quiero quitar comprobantes para poder enviar", True),
-        ("Ya envié la presentación 5, ¿qué archivos tengo que actualizar?", True),
+        ("Ya envié la última presentación, ¿qué archivos tengo que actualizar?", True),
         ("Cargá las facturas nuevas", False),
         ("Extraé los datos de los PDFs", False),
         ("Revisá los logs de errores", False),
