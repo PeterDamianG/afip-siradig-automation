@@ -20,6 +20,14 @@
     "should_trigger": true
   },
   {
+    "query": "Necesito quitar 6 comprobantes para bajar el tope, ¿cómo lo hago?",
+    "should_trigger": true
+  },
+  {
+    "query": "¿Cómo quito un comprobante de un gasto que tiene varios comprobantes?",
+    "should_trigger": true
+  },
+  {
     "query": "Escribí un poema sobre el mar",
     "should_trigger": false
   },

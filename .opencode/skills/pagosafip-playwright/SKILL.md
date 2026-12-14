@@ -1,11 +1,21 @@
 ---
 name: pagosafip-playwright
-description: "Respaldo con navegador (Playwright) para el portal de AFIP y SiRADIG. Usar sólo cuando el HTTP falla, cuando hace falta ver la pantalla, o para pasos que no tienen contrato HTTP (como el envío final con confirmación en pantalla)."
+description: "Respaldo con navegador (Playwright) para el portal de AFIP y SiRADIG. Incluye la instalación y verificación de Chromium. Usar sólo cuando el HTTP falla, cuando hace falta ver la pantalla, o para pasos que no tienen contrato HTTP (como el envío final con confirmación en pantalla y el listado de presentaciones enviadas)."
 ---
 
 ## Alcance actual
 
 El único paso que hoy usa navegador es el **envío final** de la rectificativa. La carga de equipamiento, la carga de alquileres, la conciliación, la Vista Previa y el PDF histórico van por HTTP. No levantar el navegador para esas tareas.
+
+## Requisito: Chromium instalado
+
+El módulo `playwright` puede estar instalado y faltar el binario. El error es:
+
+```
+BrowserType.launch: Executable doesn't exist at .../chromium-.../Google Chrome for Testing
+```
+
+Solución: `./.venv/bin/python -m playwright install chromium`. El preflight verifica `p.chromium.executable_path` y lo detecta antes de llegar al envío.
 
 ## Cuándo usar el navegador
 
@@ -53,4 +63,5 @@ Si el HTTP funciona, no usar el navegador. Es más lento y más caro.
 
 - Login y sesión SiRADIG: verificados por navegador y HTTP.
 - Carga de gastos: verificada por HTTP (ver `pagosafip-siradig-http`).
-- Envío final: verificado por navegador en una presentación real. El diálogo “Enviar al Empleador” → “Generar Presentación” funciona; el repositorio no incluye números ni importes reales.
+- Envío final: verificado por navegador en presentaciones originales y rectificativas de prueba. El repositorio público no incluye números, fechas ni importes de esas presentaciones.
+- Listado de presentaciones: `siradig_revisar_enviados.py` confirmó el listado; el HTTP de `verFormulariosEnviados.do` sigue sin ser confiable.

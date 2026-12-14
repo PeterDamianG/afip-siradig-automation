@@ -30,5 +30,21 @@
   {
     "query": "Estamos en diciembre, actualizá los alquileres de AFIP",
     "expected_skill": "pagosafip-alquiler"
+  },
+  {
+    "query": "El login de AFIP falla con un error de certificado TLS",
+    "expected_skill": "pagosafip-diagnostico"
+  },
+  {
+    "query": "Tengo un comprobante de pago de Mercado Pago y dos recibos de Airbnb, ¿los cargo?",
+    "expected_skill": "pagosafip-pdf-intake"
+  },
+  {
+    "query": "Necesito quitar comprobantes para bajar el tope de carga directa",
+    "expected_skill": "pagosafip-siradig-http"
+  },
+  {
+    "query": "Ya envié la última presentación, ¿qué tengo que actualizar?",
+    "expected_skill": "pagosafip-revision-final"
   }
 ]

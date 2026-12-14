@@ -20,6 +20,14 @@
     "should_trigger": true
   },
   {
+    "query": "Falta el binario de Chromium para el envío final, ¿cómo lo instalo?",
+    "should_trigger": true
+  },
+  {
+    "query": "Necesito ver el listado de presentaciones enviadas en AFIP",
+    "should_trigger": true
+  },
+  {
     "query": "Escribí un poema sobre el mar",
     "should_trigger": false
   },

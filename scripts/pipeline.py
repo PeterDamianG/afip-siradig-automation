@@ -65,6 +65,22 @@ def _ocr_faltantes():
     return faltan
 
 
+def _navegador_faltante():
+    """El envío final usa Chromium; el módulo instalado no alcanza si falta el binario."""
+    codigo = subprocess.run(
+        [PY, "-c", "from playwright.sync_api import sync_playwright\n"
+                   "p = sync_playwright().start()\n"
+                   "print(p.chromium.executable_path)\n"
+                   "p.stop()"],
+        cwd=ROOT, capture_output=True, text=True)
+    if codigo.returncode != 0:
+        return ["no se pudo verificar el navegador de Playwright"]
+    ruta = (codigo.stdout.strip().splitlines() or [""])[-1]
+    if not ruta or not Path(ruta).exists():
+        return ["falta el navegador Chromium de Playwright (./.venv/bin/python -m playwright install chromium)"]
+    return []
+
+
 def preflight(con_login=True):
     fallos = []
     if not Path(PY).exists():
@@ -73,6 +89,9 @@ def preflight(con_login=True):
         for modulo in ["playwright", "pdfplumber"]:
             if subprocess.run([PY, "-c", f"import {modulo}"], capture_output=True).returncode:
                 fallos.append(f"falta el módulo {modulo}")
+        fallos.extend(_navegador_faltante())
+    if not (ROOT / "output" / "certs" / "sectigo_intermediate.pem").exists():
+        fallos.append("falta output/certs/sectigo_intermediate.pem (cadena TLS de AFIP; ver pagosafip-diagnostico)")
     env = ROOT / "credenciales.env"
     if not env.exists():
         fallos.append("falta credenciales.env")
@@ -88,6 +107,8 @@ def preflight(con_login=True):
         fallos.append("fallan las pruebas de montos (scripts/test_montos.py)")
     if correr("test_proveedores.py") != 0:
         fallos.append("fallan las pruebas de proveedores (scripts/test_proveedores.py)")
+    if correr("test_alquiler_cargar.py") != 0:
+        fallos.append("fallan las pruebas del cargador de alquiler (scripts/test_alquiler_cargar.py)")
     if con_login and not fallos:
         codigo = subprocess.run(
             [PY, "-c", "import sys; sys.path.insert(0,'scripts'); from afip_http import sesion_http;"

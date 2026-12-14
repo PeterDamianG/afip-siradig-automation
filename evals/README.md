@@ -16,7 +16,7 @@
 Ejecuta cada pedido con el agente `pagosafip-router-eval` (solo puede cargar
 skills, no ejecutar acciones), lee del stream JSON el evento `tool_use` con
 `tool: "skill"` y compara el ID cargado con `expected_skill`. No infiere por
-menciones. Resultado de la última corrida: **5/5**.
+menciones. Resultado de la última corrida: **12/12**.
 
 ## Cómo se corren
 
@@ -61,4 +61,17 @@ Cada vez que una corrida real falle, agregar el caso a `evals/` antes de tocar e
 
 - 8 skills del proyecto: **8/8 cada uno** (2026-10-21).
 - `skill_optimize_loop` sobre `pagosafip-pdf-intake`: **5/5 train, 3/3 test**, sin cambios.
-- Ruteo entre skills: `evals/routing/pagosafip.json` (documentado, no automatizado por el plugin).
+- Ruteo entre skills: **12/12** con los casos nuevos de TLS, PDFs no factura, bajas por tope, post-envío y alquiler.
+- Sets de agente: se agregaron casos de tope, PDFs no factura, `alquiler_cargar` y post-envío al orquestador y al especialista; se creó `evals/agents/pagosafip-verificador.json`.
+- Regresiones cubiertas: TLS de AFIP, Chromium faltante, `alquiler_cargar` con registro editado, registro enviado, comprobantes que no son facturas y tope de carga directa.
+
+## Limpieza
+
+El ruteo y el plugin de skill-creator crean sesiones de evaluación. Al terminar:
+
+```sh
+./.venv/bin/python scripts/skill_creator_plugin.py off
+./.venv/bin/python scripts/limpiar_eval_sessions.py
+```
+
+Las sesiones CLI del ruteo en el proyecto se pueden borrar por API si quedan en el historial; no borrar la sesión principal ni la del verificador.

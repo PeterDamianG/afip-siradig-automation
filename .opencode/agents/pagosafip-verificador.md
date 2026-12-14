@@ -44,10 +44,11 @@ Sos el verificador independiente de PagosAFIP. Tu único trabajo es comprobar el
 ## Checks obligatorios
 
 1. **Conciliación**: `./.venv/bin/python scripts/siradig_conciliar.py`. Faltantes y montos distintos deben ser "ninguno".
-2. **Totales**: cada gasto debe cerrar con la suma de sus comprobantes. Usar `scripts/siradig_verificar.py`.
-3. **Tope**: `./.venv/bin/python scripts/tope_medir.py`. Debe decir "SIN bloqueo por tope".
-4. **Errores recientes**: `./.venv/bin/python scripts/registro.py ver --nivel error --ultimos 20`. Sin errores sin explicar.
-5. **Envío previo**: si el orquestador dice que va a enviar, comprobar que no exista ya una presentación de hoy (el orquestador lo hace con el navegador; si no hay evidencia, `PENDIENTE`).
+2. **Totales**: cada gasto debe cerrar con la suma de sus comprobantes. Usar `scripts/siradig_verificar.py`. Verificar también que los `excluido` y los removidos por tope no estén en AFIP.
+3. **Tope**: `./.venv/bin/python scripts/tope_medir.py`. Debe decir "SIN bloqueo por tope". El límite no es fijo: en una prueba real se midió un monto aceptado y otro mayor bloqueado; no asumir un número.
+4. **Errores recientes**: `./.venv/bin/python scripts/registro.py ver --nivel error --ultimos 20`. Sin errores sin explicar. Un error viejo de TLS ya corregido en `scripts/afip_http.py` no es FALLA si todo lo posterior funcionó; un error de Chromium faltante sí es FALLA si el envío por navegador es el próximo paso.
+5. **Envío previo**: si el orquestador dice que va a enviar, comprobar que no exista ya una presentación de hoy (el orquestador lo hace con el navegador; si no hay evidencia, `PENDIENTE`). Revisar `output/envio.json` y `output/evidencia/enviados_*`.
+6. **Entorno de envío**: confirmar que Chromium está instalado y que la cadena TLS de AFIP está configurada. Si falta, el envío va a fallar aunque la Vista Previa esté bien.
 
 ## Formato de salida
 

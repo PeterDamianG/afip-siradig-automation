@@ -3,6 +3,10 @@
 Formato del plugin opencode-skill-creator:
   [{"query": "...", "should_trigger": true|false}, ...]
 
+Los sets actuales están curados a mano e incluyen casos de regresión de corridas
+reales. Este generador sirve para bootstrapping; si lo corrés, revisá los
+negativos antes de pisar los archivos.
+
 Uso:  ./.venv/bin/python scripts/generar_evals.py
 Escribe evals/triggers/<skill>.json
 """
@@ -19,6 +23,8 @@ CASOS = {
         ("Corré el preflight de PagosAFIP", True),
         ("Antes de cargar, verificá que no falte ninguna dependencia", True),
         ("¿Tenemos todo instalado para procesar las facturas?", True),
+        ("El navegador de Playwright no está instalado, ¿el entorno está listo para enviar?", True),
+        ("¿Está configurada la cadena TLS nueva de AFIP antes de cargar?", True),
         ("Instalá Playwright en un proyecto de otra carpeta", False),
         ("Revisá el login de AFIP y decime si la clave funciona", False),
         ("Cargá las facturas nuevas en SiRADIG", False),
@@ -29,6 +35,8 @@ CASOS = {
         ("¿Qué facturas quedaron en revisar y por qué?", True),
         ("Detectá duplicados entre las facturas de la carpeta", True),
         ("Agregá un proveedor nuevo al extractor de PDFs", True),
+        ("Tengo un comprobante de pago de Mercado Pago y dos recibos de Airbnb en USD, ¿los cargo?", True),
+        ("¿Cómo distingo una factura de un comprobante de pago o un recibo extranjero?", True),
         ("¿Cómo se calcula el IVA de una factura?", False),
         ("Conciliá lo que ya está cargado en AFIP", False),
         ("Enviá el formulario al empleador", False),
@@ -39,6 +47,8 @@ CASOS = {
         ("Quitá del borrador un comprobante de marzo", True),
         ("Medí si el formulario está bloqueado por el tope de carga directa", True),
         ("¿Cómo se hace el POST para guardar un gasto de equipamiento?", True),
+        ("Necesito quitar 6 comprobantes para bajar el tope, ¿cómo lo hago?", True),
+        ("¿Cómo quito un comprobante de un gasto que tiene varios comprobantes?", True),
         ("Leé los PDFs de la carpeta FACTURAS", False),
         ("Armá el informe final antes de enviar", False),
         ("Revisá los logs de la última corrida", False),
@@ -49,6 +59,8 @@ CASOS = {
         ("Revisá en pantalla el listado de formularios enviados", True),
         ("Necesito ver la Vista Previa en el navegador antes de decidir", True),
         ("Usá Playwright para mirar el formulario de SiRADIG", True),
+        ("Falta el binario de Chromium para el envío final, ¿cómo lo instalo?", True),
+        ("Necesito ver el listado de presentaciones enviadas en AFIP", True),
         ("Cargá las facturas por HTTP", False),
         ("Extraé el texto de estos PDFs", False),
         ("Conciliá los comprobantes contra AFIP", False),
@@ -59,6 +71,8 @@ CASOS = {
         ("Chequeá que el total de cada gasto cierre con sus comprobantes", True),
         ("¿Quedó algún comprobante duplicado en AFIP?", True),
         ("Decime si falta cargar algo del lote", True),
+        ("Verificá que lo excluido y lo quitado por tope no esté en AFIP", True),
+        ("¿El total de cada gasto sigue cerrando después de quitar comprobantes?", True),
         ("Cargá las facturas que faltan", False),
         ("Generá el informe para enviar al empleador", False),
         ("Leé y validá los PDFs de la carpeta", False),
@@ -69,6 +83,8 @@ CASOS = {
         ("Generá el informe con los totales y lo que hay que confirmar", True),
         ("Prepará el envío de la rectificativa con el total aprobado", True),
         ("Quiero revisar todo antes del último clic", True),
+        ("La Vista Previa dice que supera el monto tope; quiero quitar comprobantes para poder enviar", True),
+        ("Ya envié la presentación 5, ¿qué archivos tengo que actualizar?", True),
         ("Cargá las facturas nuevas", False),
         ("Extraé los datos de los PDFs", False),
         ("Revisá los logs de errores", False),
@@ -79,6 +95,9 @@ CASOS = {
         ("Cargué un comprobante pero no aparece en AFIP", True),
         ("El envío dio un resultado dudoso y no sé si se mandó", True),
         ("¿Por qué la Vista Previa dice que supera el tope?", True),
+        ("El login de AFIP falla con 'unable to verify the first certificate', ¿qué hago?", True),
+        ("Playwright dice que no existe el ejecutable de Chromium y no puedo enviar", True),
+        ("alquiler_cargar dice que no pudo identificar el registro, ¿lo vuelvo a correr?", True),
         ("Cargá las facturas nuevas en SiRADIG", False),
         ("Armá el informe final para revisión", False),
         ("Extraé los datos de estos PDFs", False),
@@ -92,6 +111,29 @@ CASOS = {
         ("Activá logs en un proyecto nuevo", False),
         ("Cargá las facturas en AFIP", False),
         ("Mejorá la descripción de este skill", False),
+    ],
+    "pagosafip-alquiler": [
+        ("Cargá los alquileres de la carpeta ALQUILER", True),
+        ("Tengo dos contratos de alquiler escaneados, cargalos en SiRADIG", True),
+        ("Armá el plan mensual de alquiler de enero a diciembre", True),
+        ("Verificá los registros de alquiler que cargamos", True),
+        ("¿Cómo se carga el beneficio del 40% por alquiler?", True),
+        ("Estamos en diciembre, actualizá el alquiler hasta el último mes del formulario", True),
+        ("alquiler_cargar no pudo identificar el registro, ¿reintento?", True),
+        ("El contrato ya tiene un registro enviado y hay meses nuevos, ¿qué hago?", True),
+        ("Escribí un poema sobre el mar", False),
+        ("¿Cómo se hace una torta de chocolate?", False),
+        ("¿Qué es la fotosíntesis?", False),
+    ],
+    "pagosafip-skill-maintenance": [
+        ("Mejorá el skill de alquiler con lo que falló en la última corrida", True),
+        ("Agregá un caso de evaluación para el error de TLS", True),
+        ("Revisá los permisos del agente verificador", True),
+        ("Pasá el linter a los skills y agentes", True),
+        ("Creá un set de disparo para el skill nuevo", True),
+        ("Escribí un poema sobre el mar", False),
+        ("¿Cómo se hace una torta de chocolate?", False),
+        ("¿Qué es la fotosíntesis?", False),
     ],
 }
 

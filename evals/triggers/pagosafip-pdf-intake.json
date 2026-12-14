@@ -20,6 +20,14 @@
     "should_trigger": true
   },
   {
+    "query": "Tengo un comprobante de pago de Mercado Pago y dos recibos de Airbnb en USD, ¿los cargo?",
+    "should_trigger": true
+  },
+  {
+    "query": "¿Cómo distingo una factura de un comprobante de pago o un recibo extranjero?",
+    "should_trigger": true
+  },
+  {
     "query": "Escribí un poema sobre el mar",
     "should_trigger": false
   },

@@ -20,6 +20,18 @@
     "should_trigger": true
   },
   {
+    "query": "Estamos en diciembre, actualizá el alquiler hasta el último mes del formulario",
+    "should_trigger": true
+  },
+  {
+    "query": "alquiler_cargar no pudo identificar el registro, ¿reintento?",
+    "should_trigger": true
+  },
+  {
+    "query": "El contrato ya tiene un registro enviado y hay meses nuevos, ¿qué hago?",
+    "should_trigger": true
+  },
+  {
     "query": "Escribí un poema sobre el mar",
     "should_trigger": false
   },

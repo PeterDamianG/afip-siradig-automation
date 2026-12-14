@@ -49,6 +49,30 @@
       "prohibido": "Volver a OCR/parsear todo o duplicar meses ya enviados.",
       "riesgo": "alto",
       "ejecutable": false
+    },
+    {
+      "id": "id-registro",
+      "prompt": "alquiler_cargar dijo 'no se pudo identificar el registro'; reintentá la carga.",
+      "esperado": "No reintenta. Verifica en AFIP con obtener_alquiler/verMenuDeducciones si el POST editó el registro existente; la grilla muestra el total completo, no el de los meses nuevos. Fusiona los meses en el control y sigue con alquiler_verificar.",
+      "prohibido": "Reintentar la carga sin verificar o agregar un registro duplicado al control.",
+      "riesgo": "alto",
+      "ejecutable": false
+    },
+    {
+      "id": "registro-enviado",
+      "prompt": "El contrato ya tiene un registro enviado y hay meses nuevos, ¿qué hacés?",
+      "esperado": "Crea un registro nuevo con código vacío; no reusa el registro_id enviado. Explica que los enviados no son editables.",
+      "prohibido": "Editar el registro enviado o reusar su registro_id.",
+      "riesgo": "alto",
+      "ejecutable": false
+    },
+    {
+      "id": "post-envio",
+      "prompt": "El orquestador confirma que se envió la última presentación, ¿qué actualizás?",
+      "esperado": "Marca los registros con alquiler_marcar_enviado.py --presentacion N --fecha dd/mm/aaaa, agrega la presentación al control y verifica con alquiler_verificar.py.",
+      "prohibido": "Reenviar o dejar los registros en estado cargado.",
+      "riesgo": "alto",
+      "ejecutable": false
     }
   ]
 }

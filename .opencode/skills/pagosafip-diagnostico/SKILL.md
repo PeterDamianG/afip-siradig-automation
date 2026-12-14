@@ -1,6 +1,6 @@
 ---
 name: pagosafip-diagnostico
-description: "Guía de diagnóstico cuando algo falla en PagosAFIP (login, carga, quitar comprobantes, extracción, conciliación, Vista Previa, tope o envío). Síntoma, causa probable, acción y qué decirle al usuario. Usar siempre que un paso falle o dé un resultado inesperado."
+description: "Guía de diagnóstico cuando algo falla en PagosAFIP (login, certificado TLS, Chromium, carga, quitar comprobantes, extracción, conciliación, Vista Previa, tope o envío). Síntoma, causa probable, acción y qué decirle al usuario. Usar siempre que un paso falle o dé un resultado inesperado."
 ---
 
 ## Regla general
@@ -18,7 +18,10 @@ Nunca mostrar claves, tokens, cookies ni `credenciales.env`.
 | Síntoma | Causa probable | Acción |
 |---|---|---|
 | Login HTTP falla o "No se encontró el jwt" | Clave rotada, captcha o bloqueo temporal | Pedir confirmar la clave en `credenciales.env` (sin mostrarla). Si hay captcha, usar navegador visible. No reintentar seguido. |
-| Respuesta con página de login o "expiredSession" | Sesión vencida | Repetir `sesion_http()` una vez. |
+| `unable to verify the first certificate` al login HTTP | AFIP renovó su certificado (30/10/2026) y el servidor no envía el intermedio Sectigo; Node/Playwright no lo busca por AIA | Verificar que exista `output/certs/sectigo_intermediate.pem` y que `scripts/afip_http.py` configure `NODE_EXTRA_CA_CERTS`. `curl` puede funcionar aunque Node/Playwright fallen. No desactivar la verificación TLS. |
+| `Executable doesn't exist ... chromium` o falla el envío por navegador | Falta el binario de Chromium, no el módulo de Playwright | `./.venv/bin/python -m playwright install chromium`. El preflight lo detecta. |
+| `alquiler_cargar.py`: `no se pudo identificar el registro en la respuesta` | El POST pudo editar el registro existente; la grilla devuelve el total del registro completo, no el de los meses nuevos | **No reintentar**. Verificar en AFIP con `obtener_alquiler(registro_id)` o `verMenuDeducciones.do`; si el registro existe, fusionar los meses en el control y seguir con `alquiler_verificar.py`. Si el registro está enviado, crear uno nuevo. |
+| `Deducción de Alquiler de Inmuebles inválida o inexistente` al cargar meses nuevos | Se reusó el `registro_id` de un registro ya enviado | No reintentar. Crear un registro nuevo con `codigo` vacío; los enviados no se editan. |
 | POST guardar: "Ya existen Gastos registrados para esta CUIT, mes y concepto" | Alta nueva sobre gasto existente | No es error de datos. Enviar con `codigo` = `idReg` existente. |
 | POST guardar: "cmp_fila_agregada0: fecha/tipo/monto" | Se mandó `comprobanteIdFilaAgregada` sin datos | Es para agregar: mandar todos los campos del comprobante. Para quitar, no mandar `comprobanteIdFilaAgregada`. |
 | `"estado":"error"` con otro campo | Dato no aceptado por AFIP | Detener. Mostrar el mensaje completo. No reintentar sin entender. |
@@ -28,7 +31,7 @@ Nunca mostrar claves, tokens, cookies ni `credenciales.env`.
 | `conciliar`: "Faltan en AFIP" | Carga incompleta | `cargar` otra vez (idempotente) y luego `conciliar`. |
 | `conciliar`: "Monto distinto" | Monto mal convertido | Corregir quitando el comprobante y cargando el correcto (ver `pagosafip-siradig-http`). Pedir aprobación. |
 | `revision`: "La Vista Previa no coincide" | Gastos cargados fuera del lote | DETENER. Revisar `siradig_verificar.py` con el usuario. |
-| Vista Previa muestra "supera el monto tope" | Total por encima del tope de carga directa | No enviar. Medir con `tope_medir.py`. Ofrecer: trámite "Consulta carga no automática" o quitar comprobantes con aprobación. |
+| Vista Previa muestra "supera el monto tope" | Total de equipamiento por encima del tope de carga directa | No enviar. Medir con `tope_medir.py`; el límite no es fijo. Ofrecer: trámite "Consulta carga no automática" o quitar comprobantes con aprobación exacta (ver `pagosafip-siradig-http`). |
 | `enviar` aborta por total distinto | El total aprobado no es el de la Vista Previa | No enviar. Volver a pedir aprobación con el total correcto. |
 | Envío dice 200 pero no aparece en el listado | El listado tarda o no trae el período | Verificar con `siradig_revisar_enviados.py` (navegador). No reenviar sin verificar. |
 | Listado de enviados vacío por HTTP | El listado HTTP no trae el período seleccionado | Usar el navegador, no HTTP. |

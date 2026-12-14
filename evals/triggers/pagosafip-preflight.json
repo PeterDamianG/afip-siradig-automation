@@ -20,6 +20,14 @@
     "should_trigger": true
   },
   {
+    "query": "El navegador de Playwright no está instalado, ¿el entorno está listo para enviar?",
+    "should_trigger": true
+  },
+  {
+    "query": "¿Está configurada la cadena TLS nueva de AFIP antes de cargar?",
+    "should_trigger": true
+  },
+  {
     "query": "Escribí un poema sobre el mar",
     "should_trigger": false
   },

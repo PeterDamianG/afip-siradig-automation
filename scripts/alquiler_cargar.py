@@ -41,6 +41,34 @@ def _registros(contrato):
     return contrato.setdefault("registros", [])
 
 
+def registro_editable(contrato):
+    """Devuelve el último registro en borrador, o None si todos están enviados."""
+    for reg in reversed(_registros(contrato)):
+        if reg.get("estado") != "enviado":
+            return reg
+    return None
+
+
+def fusionar_meses(contrato, registro_id, pendientes):
+    """Agrega los meses al registro indicado sin duplicar; si no existe, lo crea."""
+    for reg in _registros(contrato):
+        if str(reg.get("registro_id")) == str(registro_id):
+            existentes = {m["mes"] for m in reg["meses"]}
+            reg["meses"] = sorted(
+                reg["meses"] + [m for m in pendientes if m["mes"] not in existentes],
+                key=lambda m: m["mes"],
+            )
+            reg["estado"] = "cargado"
+            return reg
+    reg = {
+        "registro_id": str(registro_id),
+        "meses": sorted(pendientes, key=lambda m: m["mes"]),
+        "estado": "cargado",
+    }
+    _registros(contrato).append(reg)
+    return reg
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--dry-run", action="store_true")
@@ -65,17 +93,28 @@ def main():
                     print(f"  mes {m['mes']:2}  alquiler {float(m['alquiler']):,.2f}  "
                           f"40% {float(m['deducible']):,.2f}  factura {m['factura']}")
                 continue
+            editable = registro_editable(contrato)
             nuevo = {**contrato, "meses": pendientes}
+            if editable:
+                nuevo["registro_id"] = str(editable["registro_id"])
+            else:
+                nuevo.pop("registro_id", None)
             status, respuesta = guardar_alquiler(req, nuevo)
             print(f"  HTTP {status}  estado={respuesta.get('estado')}")
             if respuesta.get("estado") != "ok":
                 print("  respuesta:", json.dumps(respuesta, ensure_ascii=False)[:500])
                 break
-            registro = _buscar_id(respuesta, contrato["locador"]["cuit"], total)
-            if not registro:
-                print("  no se pudo identificar el registro en la respuesta; revisar a mano")
-                break
-            _registros(contrato).append({"registro_id": str(registro), "meses": pendientes, "estado": "cargado"})
+            if editable:
+                # El POST editó el registro existente: la grilla muestra el total
+                # del registro completo, no el de los meses nuevos. No buscar por total.
+                registro = editable["registro_id"]
+            else:
+                registro = _buscar_id(respuesta, contrato["locador"]["cuit"], total)
+                if not registro:
+                    print("  no se pudo identificar el registro nuevo en la respuesta; revisar a mano")
+                    break
+            fusionar_meses(contrato, registro, pendientes)
+            contrato["registro_id"] = str(registro)
             cambios = True
             evento("alquiler", "info", "cargado", archivo=contrato["archivo"], registro_id=str(registro),
                    meses=[m["mes"] for m in pendientes], total=round(total, 2))

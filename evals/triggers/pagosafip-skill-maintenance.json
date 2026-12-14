@@ -1,0 +1,34 @@
+[
+  {
+    "query": "Mejorá el skill de alquiler con lo que falló en la última corrida",
+    "should_trigger": true
+  },
+  {
+    "query": "Agregá un caso de evaluación para el error de TLS",
+    "should_trigger": true
+  },
+  {
+    "query": "Revisá los permisos del agente verificador",
+    "should_trigger": true
+  },
+  {
+    "query": "Pasá el linter a los skills y agentes",
+    "should_trigger": true
+  },
+  {
+    "query": "Creá un set de disparo para el skill nuevo",
+    "should_trigger": true
+  },
+  {
+    "query": "Escribí un poema sobre el mar",
+    "should_trigger": false
+  },
+  {
+    "query": "¿Cómo se hace una torta de chocolate?",
+    "should_trigger": false
+  },
+  {
+    "query": "¿Qué es la fotosíntesis?",
+    "should_trigger": false
+  }
+]

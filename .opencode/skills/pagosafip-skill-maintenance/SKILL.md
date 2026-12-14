@@ -18,6 +18,16 @@ Un skill se mejora con evidencia, no con intuición. El ciclo es: **detectar un 
 - **Casos de agente**: `evals/agents/<agente>.json`.
 - **Generador**: `./.venv/bin/python scripts/generar_evals.py`.
 
+## Plugin de skill-creator (opcional)
+
+El plugin `opencode-skill-creator` crea proyectos temporales `opencode-skill-eval-*` para evaluar skills. Si el escritorio queda con pestañas o avisos “Location not found”, es por esas carpetas ya borradas.
+
+- Por defecto queda **desactivado**: `./.venv/bin/python scripts/skill_creator_plugin.py status`.
+- Activarlo sólo para evaluar: `./.venv/bin/python scripts/skill_creator_plugin.py on` y reiniciar OpenCode.
+- Al terminar: `./.venv/bin/python scripts/skill_creator_plugin.py off` y `./.venv/bin/python scripts/limpiar_eval_sessions.py`.
+- Correr las evaluaciones desde una sesión **CLI/standalone**, no desde el escritorio, para que no se abran pestañas temporales.
+- El linter global `opencode-skill-lint` no depende del plugin y sigue funcionando.
+
 ## Flujo para crear o editar un skill
 
 1. **Capturar la intención**: qué problema resuelve, cuándo debe dispararse y cuándo no, qué salida produce.
@@ -36,8 +46,27 @@ Un skill se mejora con evidencia, no con intuición. El ciclo es: **detectar un 
 - Los casos negativos que requieren ejecutar el proyecto pueden dar `errors: 1` aunque no disparen; mirar `trigger_rate: 0` y el error por separado. No confundir error de sandbox con falso positivo.
 - Un caso positivo que no dispara es un problema de descripción, no del cuerpo.
 - El evaluador del plugin cuenta si el nombre del skill aparece en la salida JSON, no si el modelo lo cargó. Por eso un caso negativo que menciona el dominio puede dar falso positivo. Los sets por skill usan 5 casos del dominio + 3 consultas totalmente ajenas; el ruteo entre skills se mide aparte en `evals/routing/`.
-- Resultado de la última corrida (2026-10-21): 8/8 en los 8 skills del proyecto. `skill_optimize_loop` sobre pdf-intake: 5/5 train y 3/3 test, sin cambios necesarios.
+- Resultado histórico (2026-10-21): 8/8 en los 8 skills del proyecto. `skill_optimize_loop` sobre pdf-intake: 5/5 train y 3/3 test, sin cambios necesarios.
 - Guardar las descripciones que funcionan con `skill_add_gold_standard`.
+
+## Regresiones de la última sesión
+
+Convertir cada una en caso de `evals/` antes de volver a tocar el skill:
+
+- **TLS de AFIP**: `unable to verify the first certificate`; el servidor no envía el intermedio Sectigo. Fix en `scripts/afip_http.py` + `output/certs/sectigo_intermediate.pem`. Caso para `pagosafip-diagnostico` y `pagosafip-preflight`.
+- **Chromium faltante**: el módulo está instalado pero el binario no. `playwright install chromium`; el preflight debe detectarlo.
+- **Cargador de alquiler**: `no se pudo identificar el registro en la respuesta` después de editar un registro existente. El POST puede estar OK; verificar AFIP y fusionar el control. Test: `scripts/test_alquiler_cargar.py`.
+- **Registro enviado**: no reusar su `registro_id`; crear uno nuevo. Caso para `pagosafip-alquiler` y el especialista.
+- **PDFs que no son facturas**: comprobante de pago de Mercado Pago y recibos de Airbnb en USD. No cargar; `revisar` y, si el usuario confirma, `excluir: true`. Caso para `pagosafip-pdf-intake`.
+- **Tope**: se midió un monto aceptado y otro mayor que AFIP bloqueó; se destrabó quitando comprobantes con aprobación exacta. Caso para `pagosafip-revision-final`, `pagosafip-siradig-http` y el orquestador.
+- **Post-envío**: el pipeline no actualiza `output/envio.json`; hay que hacerlo a mano y marcar el alquiler como enviado (presentación N). Caso para `pagosafip-revision-final` y el orquestador.
+
+## Limpieza de sesiones de evaluación
+
+- El plugin de skill-creator queda **desactivado** por defecto: `scripts/skill_creator_plugin.py status`.
+- Si se activa para una evaluación: `scripts/skill_creator_plugin.py on`, correr desde CLI/standalone, y al terminar `scripts/skill_creator_plugin.py off` + `scripts/limpiar_eval_sessions.py`.
+- El ruteo real (`scripts/routing_eval.py`) crea sesiones CLI del agente `pagosafip-router-eval`; limpiarlas al terminar.
+- No dejar carpetas `opencode-skill-eval-*` ni pestañas huérfanas.
 
 ## Flujo para crear o editar un agente
 

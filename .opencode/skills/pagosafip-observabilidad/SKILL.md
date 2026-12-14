@@ -33,6 +33,8 @@ Para revisar una corrida puntual, buscar por `sesion` en el archivo `.jsonl`.
 | conciliar | resultado | Faltantes y montos distintos |
 | revision | informe | Total de la Vista Previa y cantidad de marcas |
 | tope | medicion / limite_acotado | Si la Vista Previa está bloqueada por tope, y el rango medido |
+| quitar | eliminar_gasto / verificacion | Baja de un gasto por tope: idReg, comprobante, monto y si desapareció del borrador |
+| alquiler | plan_actualizado / guardado / cargado | Meses nuevos, total, registro y estado de la carga |
 | envio | total_verificado / confirmacion_enviada / enviado / abortado_total_distinto / bloqueado_por_tope | Cada paso del envío |
 
 ## Cómo usarlo para mejorar
@@ -41,6 +43,8 @@ Para revisar una corrida puntual, buscar por `sesion` en el archivo `.jsonl`.
 2. Si un proveedor cae siempre en `revisar` con el mismo motivo, agregar su regla en `scripts/proveedores.py` y anotarlo en el skill `pagosafip-pdf-intake`.
 3. Si un login falla repetido, anotar la causa en `pagosafip-diagnostico` (síntoma → causa → acción).
 4. Si una respuesta de AFIP tiene un mensaje nuevo, agregarlo a la tabla de `pagosafip-diagnostico`.
+5. Para reconstruir una baja por tope: buscar `paso: "quitar"` y `evento: "eliminar_gasto"`; comparar los `id_reg` con el menú actual y el total de la Vista Previa. Si el gasto sigue en el borrador, la baja no se completó.
+6. Si `alquiler_cargar.py` avisa que no pudo identificar el registro, buscar `paso: "alquiler"` y `evento: "guardado"`: el POST pudo haber quedado OK. Verificar el registro real antes de reintentar; no confundir “no se pudo identificar” con “no se cargó”.
 
 ## Reglas
 

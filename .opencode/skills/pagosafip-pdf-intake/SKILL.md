@@ -1,6 +1,6 @@
 ---
 name: pagosafip-pdf-intake
-description: "Lee las facturas de FACTURAS/ (muchos proveedores y formatos), valida cada comprobante, detecta duplicados (por número y por CAE) y deja listo output/facturas.json para cargar. Incluye confirmaciones manuales con trazabilidad. Usar antes de cualquier carga y cada vez que llegan facturas nuevas. No usar para llenar o cargar el formulario en SiRADIG, conciliar ni enviar: para esas tareas están pagosafip-siradig-http, pagosafip-validator y pagosafip-revision-final."
+description: "Lee las facturas de FACTURAS/ (muchos proveedores y formatos), valida cada comprobante, detecta duplicados (por número y por CAE), distingue facturas de comprobantes de pago o recibos extranjeros que no son deducibles y deja listo output/facturas.json para cargar. Incluye confirmaciones manuales con trazabilidad. Usar antes de cualquier carga y cada vez que llegan facturas nuevas. No usar para llenar o cargar el formulario en SiRADIG, conciliar ni enviar: para esas tareas están pagosafip-siradig-http, pagosafip-validator y pagosafip-revision-final."
 ---
 
 ## Fuente de verdad
@@ -20,6 +20,17 @@ Nunca asumir que lo que no está en la carpeta no fue cargado.
 | `duplicado` | Mismo comprobante que otro archivo (mismo CUIT+pv+número, o mismo CAE) | No se carga |
 | `excluido` | El usuario decidió no cargarlo | No se carga. Queda registrado con el motivo |
 | `error` | Sin texto o no se pudo leer | Revisar a mano |
+
+## No son facturas (van a `revisar`, no se cargan)
+
+Un PDF puede ser un comprobante de pago, un recibo de una plataforma extranjera o una captura. No es una factura deducible si no tiene CUIT del emisor, tipo de comprobante AFIP y CAE (o los datos fiscales equivalentes).
+
+Casos típicos:
+- **Comprobante de pago de una billetera virtual**: muestra el DNI/CUIT del pagador, no el CUIT del vendedor ni el CAE. No se carga; si el usuario confirma, `excluir: true`. Pedir la factura real del proveedor.
+- **Recibo de una plataforma de alojamiento o servicio extranjero en USD**: es un recibo del exterior, no una factura argentina. No se carga; si el usuario confirma, `excluir: true`.
+- **Capturas o tickets sin datos fiscales**: mismo criterio. No inventar CUIT, tipo ni CAE.
+
+La exclusión se registra en `output/confirmados_manual.json` con `excluir: true` y `_origen` que explique la decisión. No alcanza con dejarlo en `revisar` para siempre: si el usuario ya decidió, excluirlo evita que vuelva a aparecer en cada corrida.
 
 ## Comando
 

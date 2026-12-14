@@ -1,6 +1,6 @@
 ---
 name: pagosafip-revision-final
-description: "Última validación humana y envío del formulario SiRADIG. Genera el informe (solo lectura), mide el tope de carga directa, pide aprobación con el total exacto y envía por navegador sólo si el total coincide. Nunca enviar sin aprobación explícita con el total. Usar cuando el usuario pide revisar, aprobar o enviar el formulario."
+description: "Última validación humana y envío del formulario SiRADIG. Genera el informe (solo lectura), mide el tope de carga directa, pide aprobación con el total exacto y envía por navegador sólo si el total coincide. Incluye el procedimiento para destrabar el tope quitando comprobantes con aprobación exacta. Nunca enviar sin aprobación explícita con el total. Usar cuando el usuario pide revisar, aprobar o enviar el formulario, o cuando la Vista Previa queda bloqueada por tope."
 ---
 
 ## Regla principal
@@ -13,7 +13,8 @@ description: "Última validación humana y envío del formulario SiRADIG. Genera
    Si hay `ALQUILER/`, correr también `./.venv/bin/python scripts/alquiler_verificar.py`.
 2. Informe: `./.venv/bin/python scripts/pipeline.py revision`. Escribe `output/revision_final.md`. Sólo lectura.
 3. Medir tope: `./.venv/bin/python scripts/tope_medir.py`. Si dice BLOQUEADO, no seguir: informar y ofrecer el trámite "Consulta carga no automática" o quitar comprobantes con aprobación.
-4. Mostrar al usuario: total de la Vista Previa, cruce (cargado por la automatización + preexistente), marcas, y el tope medido.
+   - Si el usuario elige quitar, listar los comprobantes exactos (proveedor, mes, factura, monto), calcular el total resultante y pedir aprobación **antes** de tocar el borrador. No quitar el comprobante de mayor monto ni las facturas nuevas sin una instrucción explícita. Preferir gastos completos de un solo comprobante. Después de quitar, medir otra vez la Vista Previa y volver a los pasos 1 a 4 con el nuevo total.
+4. Mostrar al usuario: total de la Vista Previa, cruce (cargado por la automatización + preexistente), marcas, el tope medido y, si hay bloqueo, cuánto habría que quitar para volver al último monto aceptado.
 5. Pedir aprobación. No enviar en este paso.
 
 ## Qué mostrar
@@ -25,9 +26,9 @@ description: "Última validación humana y envío del formulario SiRADIG. Genera
 
 ## Aprobación
 
-- La aprobación nombra el total exacto y confirma las marcas. Ejemplo: "Acepto enviar por $ 1.234.567,89, sin el comprobante excluido, y confirmo las marcas".
+- La aprobación nombra el total exacto y confirma las marcas. Ejemplo: "Acepto enviar por $ 1.234.567,89, con los comprobantes quitados, y confirmo las marcas".
 - Un "ok" general no alcanza si hay marcas abiertas. Pedir confirmación de cada una.
-- Si el usuario cambia el total, volver a los pasos 1 a 4 con el nuevo total.
+- Si el usuario cambia el total (por ejemplo, al quitar comprobantes), volver a los pasos 1 a 4 y pedir una **nueva** aprobación con el total resultante. La aprobación del total anterior no sirve para el nuevo.
 
 ## Guardia de duplicados
 
@@ -50,7 +51,9 @@ El paso hace, en orden:
 Después del envío:
 - Verificar la confirmación en pantalla ("Presentación generada y puesta a disposición de su empleador").
 - Verificar el número de presentación en `scripts/siradig_revisar_enviados.py` (navegador; el listado por HTTP viene vacío).
-- Actualizar `output/envio.json` con el número, el total y lo excluido.
+- Actualizar `output/envio.json` **a mano**: el pipeline no lo hace solo. Guardar número de presentación, descripción, fecha, total, `incluye` (equipamiento + alquiler) y los comprobantes excluidos/quitados con su monto.
+- Si hay alquiler, ejecutar `alquiler_marcar_enviado.py --presentacion <N> --fecha <dd/mm/aaaa>` y agregar la presentación a `output/alquiler/control.json`.
+- El envío final usa Chromium. Si falta, `playwright install chromium`; el preflight lo detecta.
 
 ## Resultado histórico
 
@@ -63,4 +66,8 @@ Después del envío:
 
 ## Tope
 
-No hay un límite fijo conocido: medir con `scripts/tope_medir.py` antes de enviar. Si bloquea, ofrecer el trámite de carga no automática o quitar comprobantes con aprobación del usuario.
+- No hay un límite fijo conocido: **medir siempre** con `scripts/tope_medir.py` antes de enviar. En una prueba real se midió un monto aceptado y otro mayor que AFIP bloqueó; el tope está entre ambos. No asumir un número fijo.
+- El tope es del rubro de equipamiento; el alquiler tiene su propio límite del 40%.
+- Si bloquea: no enviar. Opciones: (a) Presentación Digital "SIRADIG – Consulta carga no automática" con documentación de respaldo, o (b) quitar comprobantes con aprobación exacta.
+- Para quitar, usar el procedimiento de `pagosafip-siradig-http`: listar comprobantes con `codigo`, preferir gastos completos de un solo comprobante, verificar antes de borrar y medir después. No quitar el comprobante de mayor monto ni las facturas nuevas sin instrucción explícita.
+- Sólo medir cuando el usuario lo pida o antes de enviar.

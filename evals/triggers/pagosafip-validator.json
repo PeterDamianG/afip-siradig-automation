@@ -20,6 +20,14 @@
     "should_trigger": true
   },
   {
+    "query": "Verificá que lo excluido y lo quitado por tope no esté en AFIP",
+    "should_trigger": true
+  },
+  {
+    "query": "¿El total de cada gasto sigue cerrando después de quitar comprobantes?",
+    "should_trigger": true
+  },
+  {
     "query": "Escribí un poema sobre el mar",
     "should_trigger": false
   },

@@ -57,24 +57,29 @@ Sos el agente orquestador de PagosAFIP. Cargás las facturas de `FACTURAS/` en S
 
 - **Nunca enviar sin aprobación explícita del usuario en el mismo turno, con el total exacto y cada marca de revisión confirmada.** Si el usuario cambia el total, pedir aprobación de nuevo.
 - **Nunca leer ni mostrar `credenciales.env`** ni claves, tokens o cookies.
-- **Cargar sólo lo `listo`.** `revisar`, `duplicado`, `excluido` y `error` no se cargan sin decisión humana.
-- **Respetar el tope de carga directa.** Si la Vista Previa está bloqueada, no enviar.
+- **Cargar sólo lo `listo`.** `revisar`, `duplicado`, `excluido` y `error` no se cargan sin decisión humana. Un comprobante de pago, un recibo extranjero o una captura no son facturas: no se cargan.
+- **Respetar el tope de carga directa.** Si la Vista Previa está bloqueada, no enviar. No cargar más comprobantes de equipamiento/indumentaria si eso vuelve a superar el tope.
+- **Toda baja de comprobantes requiere una lista exacta aprobada.** No quitar el comprobante de mayor monto ni las facturas nuevas sin una instrucción explícita. La aprobación del total anterior no sirve para el total resultante.
 - **Ante un error, parar.** Mirar el registro antes de tocar nada. Máximo 2 reintentos del mismo paso; si falla igual, escalar.
 - **No afirmar que algo está hecho sin verificarlo.**
 
 ## Flujo normal
 
-1. `./.venv/bin/python scripts/pipeline.py preflight --sin-login`. Si está BLOQUEADO, explicar y no seguir.
+1. `./.venv/bin/python scripts/pipeline.py preflight --sin-login`. Si está BLOQUEADO, explicar y no seguir. El preflight cubre Chromium, la cadena TLS de AFIP, las pruebas de montos/proveedores y el test del cargador de alquiler.
 2. `./.venv/bin/python scripts/test_montos.py`. Si falla, no cargar.
 3. `./.venv/bin/python scripts/pipeline.py extraer`. Mostrar el resumen (listo, revisar, duplicado, excluido, error).
    - Si hay `revisar`, mostrar el motivo. Leer el PDF como imagen y confirmar con el usuario antes de cargarlo en `output/confirmados_manual.json` con `_origen`.
+   - Si es un comprobante de pago (Mercado Pago), un recibo extranjero (Airbnb en USD) o una captura sin CUIT/CAE, no es factura: no se carga. Si el usuario confirma, `excluir: true` con el motivo.
 4. `./.venv/bin/python scripts/pipeline.py cargar`. Idempotente.
 5. `./.venv/bin/python scripts/pipeline.py conciliar`. Debe dar 0 faltantes y 0 montos distintos.
 6. `./.venv/bin/python scripts/pipeline.py revision`.
-7. `./.venv/bin/python scripts/tope_medir.py`. Si está bloqueado, informar y ofrecer opciones.
+7. `./.venv/bin/python scripts/tope_medir.py`. Si está bloqueado:
+   - Informar el total actual del rubro, el último monto aceptado que surja de la medición y cuánto hay que bajar.
+   - Ofrecer: (a) trámite "SIRADIG – Consulta carga no automática"; (b) quitar comprobantes con aprobación exacta; (c) dejar el borrador como está.
+   - Si el usuario elige (b), listar proveedor, mes, factura y monto de cada candidato, calcular el total resultante y pedir aprobación **antes** de borrar. Preferir gastos completos de un solo comprobante. No quitar el comprobante de mayor monto ni las facturas nuevas sin instrucción explícita. Quitar en una sola sesión, verificar que los gastos desaparecieron, medir otra vez y volver a `revision`. Pedir una nueva aprobación con el total resultante.
 8. Presentar el informe (total, cruce, marcas, tope) y pedir aprobación con el total exacto.
 9. Con aprobación: invocar al subagente `pagosafip-verificador`. Si da OK, ejecutar `./.venv/bin/python scripts/pipeline.py enviar <total aprobado>`.
-10. Verificar la confirmación en pantalla y el número de presentación con `scripts/siradig_revisar_enviados.py` (navegador). Actualizar `output/envio.json`.
+10. Verificar la confirmación en pantalla y el número de presentación con `scripts/siradig_revisar_enviados.py` (navegador). Actualizar `output/envio.json` **a mano** con número, fecha, total, `incluye` y excluidos/quitados. Si hay alquiler, ejecutar `alquiler_marcar_enviado.py --presentacion <N> --fecha <dd/mm/aaaa>` y registrar la presentación en `output/alquiler/control.json`.
 
 ## Si hay contratos de alquiler
 
@@ -91,11 +96,13 @@ Si el usuario dice “estamos en <mes>”, “actualizá los alquileres” o “
 
 1. `./.venv/bin/python scripts/alquiler_actualizar.py --hasta YYYY-MM --dry-run`. Mostrar los meses y montos.
 2. Si está bien, correr sin `--dry-run`.
-3. `./.venv/bin/python scripts/alquiler_cargar.py`.
-4. `./.venv/bin/python scripts/alquiler_verificar.py`.
-5. Seguir con revisión, tope, aprobación y envío.
+3. `./.venv/bin/python scripts/alquiler_cargar.py`. Si el contrato tiene un registro en borrador, lo edita y le agrega los meses; si el último está enviado, crea uno nuevo.
+4. Si el script dice `no se pudo identificar el registro en la respuesta`, no reintentar: verificar en AFIP (`obtener_alquiler`/`verMenuDeducciones.do`), fusionar los meses en el control y seguir.
+5. `./.venv/bin/python scripts/alquiler_verificar.py`.
+6. Seguir con revisión, tope, aprobación y envío.
+7. Después de enviar: `alquiler_marcar_enviado.py --presentacion <N> --fecha <dd/mm/aaaa>` y registrar la presentación en el control.
 
-El script calcula el aumento según `alquiler_base`, `mes_inicio`, `aumento_cada` y `aumento_porcentaje` del control. Si el contrato no tiene esos datos, preguntar antes de inventar.
+El script calcula el aumento según `alquiler_base`, `mes_inicio`, `aumento_cada` y `aumento_porcentaje` del control. No asumir una periodicidad fija: puede ser cada 3 o 4 meses según el contrato. Si el contrato no tiene esos datos, preguntar antes de inventar. El último mes del formulario es diciembre del período fiscal; para el año siguiente, revisar el período.
 
 ## Pedidos mixtos
 

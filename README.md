@@ -77,7 +77,8 @@ flowchart LR
 - Python **3.12**.
 - Homebrew (para OCR).
 - Chromium de Playwright (respaldo y envío final).
-- Bun o Node sólo si se usa el MCP de Playwright de OpenCode.
+- Cadena TLS de AFIP: intermedio Sectigo en `output/certs/sectigo_intermediate.pem`.
+- Bun sólo si se usa el MCP de Playwright de OpenCode (la configuración invoca `bunx`).
 
 ### Instalación
 
@@ -90,9 +91,21 @@ source .venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
 
+# Cadena TLS de AFIP: el servidor no envía el intermedio Sectigo.
+# Guardá el archivo como PEM en output/certs/sectigo_intermediate.pem.
+mkdir -p output/certs
+curl -sS http://crt.sectigo.com/SectigoPublicServerAuthenticationCAOVR36.crt \
+  -o output/certs/sectigo_intermediate.crt
+openssl x509 -in output/certs/sectigo_intermediate.crt -inform DER \
+  -out output/certs/sectigo_intermediate.pem 2>/dev/null || \
+  cp output/certs/sectigo_intermediate.crt output/certs/sectigo_intermediate.pem
+
 # OCR para contratos escaneados
 brew install tesseract tesseract-lang poppler
 ```
+
+`output/` está excluido del repo, así que cada instalación necesita su propia copia del
+intermedio. `scripts/afip_http.py` la usa automáticamente; no desactives la verificación TLS.
 
 ---
 
@@ -145,6 +158,7 @@ contratos) y, sin `--sin-login`, el login HTTP a AFIP.
 ./.venv/bin/python scripts/pipeline.py extraer
 ./.venv/bin/python scripts/pipeline.py cargar
 ./.venv/bin/python scripts/pipeline.py conciliar
+./.venv/bin/python scripts/pipeline.py validar
 ./.venv/bin/python scripts/pipeline.py revision
 ./.venv/bin/python scripts/tope_medir.py
 ```
@@ -153,8 +167,17 @@ contratos) y, sin `--sin-login`, el login HTTP a AFIP.
 - Sólo se cargan los comprobantes con estado `listo`.
 - `revisar`, `duplicado`, `excluido` y `error` requieren decisión humana.
 - `cargar` es idempotente: omite lo que ya está en AFIP.
+- `validar` comprueba en AFIP que cada comprobante esté con el monto correcto, que no haya
+  duplicados y que cada gasto cierre; deja `output/validacion.md` y `output/validacion.json`,
+  y termina con código 1 si algo no cierra.
 - `revision` genera `output/revision_final.md`.
 - `tope_medir` mide el tope de carga directa **sin enviar**.
+
+`pipeline.py` también acepta dos pasos más:
+
+- `alquiler`: corre el OCR de contratos y la verificación de alquileres.
+- `enviar <total>`: mide el tope antes y sólo envía si la Vista Previa coincide con el total
+  aprobado. El envío final sigue exigiendo aprobación explícita en el mismo turno.
 
 ### 3. Alquileres
 
@@ -179,7 +202,7 @@ Si hay facturas y alquileres nuevos en el mismo pedido:
 1. Preflight.
 2. Extraer y cargar facturas.
 3. Actualizar, cargar y verificar alquileres.
-4. Conciliar, revisar y medir el tope.
+4. Conciliar, validar, revisar y medir el tope.
 5. Pedir **una sola aprobación** con el total combinado.
 6. Enviar **una sola** rectificativa.
 
@@ -234,10 +257,14 @@ el envío final.
    - `duplicado`: mismo comprobante que otro archivo.
    - `excluido`: el usuario decidió no cargarlo.
    - `error`: no se pudo leer.
+   - Un comprobante de pago, un recibo extranjero o una captura no son facturas: van a
+     `revisar` y no se cargan.
 6. `siradig_cargar_lote.py` carga por HTTP. Un gasto por CUIT + mes + concepto; si ya
    existe, agrega el comprobante con `codigo`.
 7. `siradig_conciliar.py` compara el lote contra AFIP.
-8. `revision_final.py` arma el informe y `tope_medir.py` mide el tope.
+8. `validar_carga.py` verifica en AFIP montos, duplicados, cierre de cada gasto y
+   comprobantes preexistentes; deja `output/validacion.md`.
+9. `revision_final.py` arma el informe y `tope_medir.py` mide el tope.
 
 ### Montos
 
@@ -257,13 +284,18 @@ el envío final.
 2. Se completa `output/alquiler/control.json` con locador, inmobiliaria, vigencia, meses y
    facturas.
 3. `alquiler_actualizar.py` extiende el plan hasta el mes pedido.
-4. `alquiler_cargar.py` carga los meses pendientes por HTTP.
+4. `alquiler_cargar.py` carga los meses pendientes por HTTP. Si el contrato tiene un registro
+   en borrador, lo edita y le agrega los meses; si el último está enviado, crea uno nuevo.
+   - Si avisa `no se pudo identificar el registro`, no reintentar: verificar en AFIP si el
+     POST quedó OK, fusionar los meses en el control y seguir con `alquiler_verificar.py`.
 5. `alquiler_verificar.py` controla meses, montos, facturas y total.
 6. `revision_final.py` suma equipamiento + alquiler.
 7. `tope_medir.py` mide el tope.
 8. Se envía una sola rectificativa con aprobación explícita.
-9. `alquiler_marcar_enviado.py` pasa los registros a `enviado`.
+9. `alquiler_marcar_enviado.py --presentacion <n> --fecha dd/mm/aaaa` pasa los registros a
+   `enviado`.
 10. `alquiler_historial.py --open` descarga y abre el PDF.
+11. Se actualiza `output/envio.json` a mano con número, fecha, total e `incluye`.
 
 ### Declaración `noTitular`
 
@@ -278,7 +310,7 @@ El control puede guardar:
 
 ```json
 {
-  "alquiler_base": 700000,
+  "alquiler_base": 1000000,
   "mes_inicio": 3,
   "aumento_cada": 4,
   "aumento_porcentaje": 20
@@ -309,14 +341,32 @@ tiene los datos, se le preguntan al usuario.
 ```
 
 - `registros` cubre los meses ya cargados/enviados.
-- `alquiler_cargar.py` sólo crea un registro con los meses que faltan.
+- `alquiler_cargar.py` edita el registro en borrador si existe; si el último está enviado,
+  crea uno nuevo. Si no identifica el registro, verificar AFIP y fusionar el control.
 - `alquiler_marcar_enviado.py` marca los registros después del envío.
-- `output/envio.json` guarda el último envío y el historial.
+- `output/envio.json` guarda el último envío y el historial; se actualiza a mano después de
+  enviar.
+
+### Tope de carga directa
+
+No hay un límite fijo conocido: medir con `tope_medir.py` antes de enviar. Si la Vista Previa
+dice que el rubro supera el tope, no se envía. Opciones:
+
+1. Presentar el trámite "SIRADIG – Consulta carga no automática" con la documentación de
+   respaldo.
+2. Quitar comprobantes con una lista exacta aprobada. Listar los comprobantes con `codigo`,
+   preferir gastos completos de un solo comprobante, verificar antes de borrar y medir
+   después. No quitar el comprobante de mayor monto ni las facturas nuevas sin instrucción
+   explícita.
+
+El alquiler tiene su propio límite del 40% y no es la causa del bloqueo de equipamiento.
 
 ### Guardia de duplicados
 
 Si el total de la Vista Previa es igual al último enviado y no hay meses ni comprobantes
-nuevos, el envío se bloquea y avisa “sin cambios”. Para forzar un reenvío excepcional:
+nuevos, el envío se bloquea y avisa “sin cambios”. El envío normal pasa por
+`pipeline.py enviar <total>`, que mide el tope antes de abrir el navegador. Para forzar un
+reenvío excepcional:
 
 ```sh
 FORZAR_ENVIO=1 ./.venv/bin/python scripts/siradig_enviar_ui.py 1.234.567,89
@@ -328,16 +378,26 @@ FORZAR_ENVIO=1 ./.venv/bin/python scripts/siradig_enviar_ui.py 1.234.567,89
 
 ```sh
 ./.venv/bin/python scripts/test_montos.py
+./.venv/bin/python scripts/test_proveedores.py
+./.venv/bin/python scripts/test_alquiler_cargar.py
 ./.venv/bin/python scripts/skill_lint.py
 ./.venv/bin/python scripts/routing_eval.py
+./.venv/bin/python scripts/generar_evals.py
 ```
 
 - `test_montos.py`: conversión de montos y validez de CUIT.
+- `test_proveedores.py`: extractores de proveedores y estados de extracción.
+- `test_alquiler_cargar.py`: edición vs. registro nuevo y fusión de meses del alquiler.
 - `skill_lint.py`: frontmatter, nombres, descripciones, 500 líneas, referencias, YAML y
   permisos de agentes.
-- `routing_eval.py`: ejecuta pedidos reales y verifica qué skill carga OpenCode.
+- `routing_eval.py`: ejecuta pedidos reales y verifica qué skill carga OpenCode. Última
+  corrida: **12/12**.
+- `generar_evals.py`: regenera `evals/triggers/*.json` a partir de los casos del proyecto.
+  Los sets actuales están curados a mano; revisá los negativos antes de pisarlos.
 - `evals/triggers/*.json`: casos de disparo por skill.
 - `evals/agents/*.json`: casos de comportamiento de agentes.
+
+El detalle para correr y leer las evaluaciones está en [`evals/README.md`](evals/README.md).
 
 La validación estructural de skills se puede hacer con el plugin opcional
 [`opencode-skill-creator`](https://github.com/antongulin/opencode-skill-creator).
@@ -390,6 +450,7 @@ def mi_proveedor(t):
 │   ├── agents/                 Agentes y subagentes
 │   └── skills/                 Skills de OpenCode
 ├── evals/
+│   ├── README.md               Cómo correr y leer las evaluaciones
 │   ├── agents/                 Casos de comportamiento
 │   ├── routing/                Ruteo entre skills
 │   └── triggers/               Disparo por skill
@@ -399,10 +460,13 @@ def mi_proveedor(t):
 │   ├── pdf_extraer.py          Extracción de facturas
 │   ├── proveedores.py          Registro de proveedores (plantillas)
 │   ├── pipeline.py             Punto de entrada
+│   ├── validar_carga.py        Validación de la carga en SiRADIG
 │   ├── limpiar_eval_sessions.py Limpieza del evaluador
 │   ├── skill_creator_plugin.py  Activa/desactiva el plugin
 │   ├── siradig_*.py            Contrato HTTP de SiRADIG
 │   └── revision_final.py       Informe combinado
+├── tools/
+│   └── skill-creator/          Notas de la adaptación del plugin
 ├── FACTURAS/                   Datos locales (ignorado)
 ├── ALQUILER/                   Datos locales (ignorado)
 ├── PRESENTACIONES/             PDFs locales (ignorado)
@@ -410,6 +474,8 @@ def mi_proveedor(t):
 ├── AGENTS.md                   Instrucciones del proyecto
 ├── opencode.jsonc              Configuración de OpenCode
 ├── credenciales.env.example    Plantilla de credenciales
+├── SECURITY.md                 Política de datos y publicación
+├── LICENSE                     Licencia MIT
 └── requirements.txt
 ```
 
@@ -440,9 +506,14 @@ Más detalle en [`SECURITY.md`](SECURITY.md).
 |---|---|
 | El login falla | Revisar la clave en `credenciales.env`; no reintentar en bucle. Si hay captcha, usar el navegador visible. |
 | Un PDF queda en `revisar` | Abrirlo, confirmar CUIT, fecha, número y total; completar `output/confirmados_manual.json`. |
+| Un PDF es un comprobante de pago o un recibo extranjero | No es una factura: no se carga. Dejarlo en `revisar` o excluirlo con `excluir: true` y el motivo. |
+| `unable to verify the first certificate` al login | Falta el intermedio TLS de AFIP. Verificar `output/certs/sectigo_intermediate.pem` y que `scripts/afip_http.py` configure `NODE_EXTRA_CA_CERTS`. No desactivar la verificación TLS. |
+| `Executable doesn't exist ... chromium` | Falta el binario: `./.venv/bin/python -m playwright install chromium`. |
 | El OCR no lee un contrato | Probar 300 DPI; si sigue, leerlo visualmente y cargar los datos en el control. |
-| La Vista Previa dice que supera el tope | No enviar. Medir con `tope_medir.py`; ofrecer carga no automática o quitar comprobantes con aprobación. |
+| La Vista Previa dice que supera el tope | No enviar. Medir con `tope_medir.py`; el límite no es fijo. Ofrecer carga no automática o quitar comprobantes con aprobación exacta. |
+| `alquiler_cargar` dice “no se pudo identificar el registro” | El POST pudo editar el registro existente. No reintentar: verificar en AFIP, fusionar los meses en el control y seguir con `alquiler_verificar.py`. |
 | “Deducción de Alquiler de Inmuebles inválida o inexistente” | El registro ya fue enviado; no reintentar. Verificar con `alquiler_verificar.py` y el PDF histórico. |
+| El envío no actualiza `output/envio.json` | Es manual: guardar número, fecha, total, `incluye` y excluidos después de enviar. |
 | El envío dice “sin cambios” | Ya se envió ese total; si no hay meses/comprobantes nuevos, no corresponde otra rectificativa. |
 | “Location not found” / `opencode-skill-eval-*` | Restos del evaluador de skills. Cerrar y reabrir OpenCode; opcional: `scripts/limpiar_eval_sessions.py`. |
 

@@ -20,6 +20,18 @@
     "should_trigger": true
   },
   {
+    "query": "El login de AFIP falla con 'unable to verify the first certificate', ¿qué hago?",
+    "should_trigger": true
+  },
+  {
+    "query": "Playwright dice que no existe el ejecutable de Chromium y no puedo enviar",
+    "should_trigger": true
+  },
+  {
+    "query": "alquiler_cargar dice que no pudo identificar el registro, ¿lo vuelvo a correr?",
+    "should_trigger": true
+  },
+  {
     "query": "Escribí un poema sobre el mar",
     "should_trigger": false
   },

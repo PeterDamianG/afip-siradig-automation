@@ -20,6 +20,14 @@
     "should_trigger": true
   },
   {
+    "query": "La Vista Previa dice que supera el monto tope; quiero quitar comprobantes para poder enviar",
+    "should_trigger": true
+  },
+  {
+    "query": "Ya envié la última presentación, ¿qué archivos tengo que actualizar?",
+    "should_trigger": true
+  },
+  {
     "query": "Escribí un poema sobre el mar",
     "should_trigger": false
   },

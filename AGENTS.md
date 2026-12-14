@@ -8,9 +8,11 @@ Automatización para cargar facturas de servicios y equipamiento en SiRADIG (Gan
 - **HTTP primero.** El navegador es respaldo (`pagosafip-playwright`).
 - **Nunca leer ni mostrar `credenciales.env`** ni claves, tokens o cookies.
 - **Nunca enviar el formulario sin aprobación explícita del usuario con el total exacto.**
-- Cargar sólo comprobantes en estado `listo`.
+- Cargar sólo comprobantes en estado `listo`. Los comprobantes de pago (Mercado Pago) y los recibos extranjeros (Airbnb en USD) no son facturas: no se cargan.
+- **Respetar el tope de carga directa.** Medir con `tope_medir.py`; el límite no es fijo. Si la Vista Previa está bloqueada, no enviar: ofrecer "SIRADIG – Consulta carga no automática" o quitar comprobantes con una lista exacta aprobada. No quitar el comprobante de mayor monto ni las facturas nuevas sin instrucción explícita.
 - Ante un error, mirar `output/logs/` antes de reintentar. Máximo 2 reintentos del mismo paso.
 - No afirmar que algo está hecho sin verificarlo con la conciliación.
+- Después de enviar, actualizar `output/envio.json` a mano y marcar los registros de alquiler con `alquiler_marcar_enviado.py`.
 
 ## Frases típicas del usuario
 
@@ -55,11 +57,13 @@ Preflight, PDF intake, SiRADIG HTTP, Playwright, validator, revisión final, dia
 ## Evaluaciones y calidad
 
 - Linter: `./.venv/bin/python scripts/skill_lint.py`.
+- Tests: `scripts/test_montos.py`, `scripts/test_proveedores.py` y `scripts/test_alquiler_cargar.py`.
 - Sets de disparo: `evals/triggers/*.json`.
-- Ruteo real: `./.venv/bin/python scripts/routing_eval.py`.
+- Ruteo real: `./.venv/bin/python scripts/routing_eval.py` (última: 12/12).
+- Validador del plugin: `skill_validate` (10/10 skills válidos).
 - Alquiler: `./.venv/bin/python scripts/alquiler_verificar.py` y `alquiler_historial.py --open`.
-- Casos de comportamiento del agente: `evals/agents/pagosafip-orquestador.json`.
-- Plugin global `opencode-skill-creator`: validar, evaluar y optimizar descripciones.
+- Casos de comportamiento: `evals/agents/pagosafip-orquestador.json`, `pagosafip-alquiler-especialista.json` y `pagosafip-verificador.json`.
+- Plugin global `opencode-skill-creator`: validar, evaluar y optimizar descripciones; limpiar sesiones al terminar.
 - Flujo completo en el skill `pagosafip-skill-maintenance`.
 
 ## Estado

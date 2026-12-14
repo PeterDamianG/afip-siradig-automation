@@ -1,5 +1,13 @@
+import os
 import re
+from pathlib import Path
 from urllib.parse import urljoin
+
+# AFIP renovó su certificado el 30/10/2026 y el servidor no envía el intermedio
+# Sectigo nuevo. Node/Playwright no lo busca por AIA; se lo agregamos al store.
+_CERT_AFIP = Path(__file__).resolve().parent.parent / "output" / "certs" / "sectigo_intermediate.pem"
+if _CERT_AFIP.exists():
+    os.environ.setdefault("NODE_EXTRA_CA_CERTS", str(_CERT_AFIP))
 
 PORTAL_API = "https://portalcf.cloud.afip.gob.ar/portal/api/"
 
